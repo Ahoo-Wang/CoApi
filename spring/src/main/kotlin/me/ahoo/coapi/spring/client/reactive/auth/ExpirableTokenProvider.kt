@@ -29,15 +29,21 @@ data class ExpirableToken(val token: String, val expireAt: Long) {
     }
 
     companion object {
-        private val jwtParser = JWT()
         fun String.jwtToExpirableToken(): ExpirableToken {
-            val decodedJWT = jwtParser.decodeJwt(this)
+            val decodedJWT = JwtParserHolder.jwtParser.decodeJwt(this)
             val expiresAt = checkNotNull(decodedJWT.expiresAt) {
                 "JWT token has no exp claim - required for expirable tokens."
             }
             return ExpirableToken(this, expiresAt.time)
         }
     }
+}
+
+/**
+ * Keeps java-jwt optional: only [ExpirableToken.Companion.jwtToExpirableToken] loads it, not [ExpirableToken] itself.
+ */
+private object JwtParserHolder {
+    val jwtParser = JWT()
 }
 
 interface ExpirableTokenProvider : HeaderValueProvider {

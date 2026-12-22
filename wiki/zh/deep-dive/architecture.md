@@ -60,7 +60,7 @@ sequenceDiagram
 1. `CoApiFactoryBean` 查找 `HttpExchangeAdapterFactory`：唯一的那个 Bean，否则取 `@Primary` 的，再否则取名为 `CoApi.HttpExchangeAdapterFactory` 的。
 2. 适配器工厂获取 `<name>.HttpClient` Bean，从而触发 `WebClientFactoryBean` / `RestClientFactoryBean`：
    1. `effectiveDefinition()` = `ClientProperties.resolve(definition)` → `CoApiDefinition.withOverrides()`；
-   2. Builder Bean → base URL → 配置的过滤器/拦截器（先名称后类型）→ 若 `loadBalanced` 则加负载均衡器 → 按顺序执行 `*BuilderCustomizer` Bean → `build()`。
+   2. Builder Bean 的克隆 → base URL → 配置的过滤器/拦截器（先名称后类型）→ 若 `loadBalanced` 则加负载均衡器 → 按顺序执行 `*BuilderCustomizer` Bean → `build()`。
 3. 适配器包装客户端，`HttpServiceProxyFactory` 创建接口代理。
 
 ## 设计规则
@@ -83,5 +83,6 @@ sequenceDiagram
 | Bean 注册 | `spring/.../CoApiRegistrar.kt` | `CoApiRegistrarTest`、`CoApiContextTest` |
 | 扫描 / Boot 属性 | `spring-boot-starter/.../AutoCoApiRegistrar.kt`、`CoApiProperties.kt` | `CoApiAutoConfigurationTest`、`CoApiPropertiesTest` |
 | 认证过滤器 | `spring/.../client/reactive/auth/` | `auth/*Test` |
+| 自带或可选的依赖 | `spring/build.gradle.kts`、`spring-boot-starter/build.gradle.kts` | `MinimalClasspathTest`（任务 `:spring-boot-starter:consumerTest`） |
 
 流程、CI 门禁和发布步骤见 [CONTRIBUTING.md](https://github.com/Ahoo-Wang/CoApi/blob/main/CONTRIBUTING.md)。

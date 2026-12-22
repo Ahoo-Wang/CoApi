@@ -88,6 +88,6 @@ class ClientConfiguration {
 }
 ```
 
-- A `WebClient.Builder` or `RestClient.Builder` bean for the [client mode](./client-modes.md). Make it prototype-scoped, because CoApi configures the builder it receives.
+- A `WebClient.Builder` or `RestClient.Builder` bean for the [client mode](./client-modes.md), which also explains the prototype scope.
 - `coapi.mode` is read from the `Environment`. Set it explicitly, because `AUTO` may pick a mode whose builder you did not define.
 - Optionally, `ClientProperties` / `ReactiveClientProperties` / `SyncClientProperties` beans for per-client overrides. See [Configuration](../getting-started/configuration.md#without-spring-boot).

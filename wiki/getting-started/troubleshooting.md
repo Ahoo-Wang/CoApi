@@ -37,6 +37,10 @@ The builder for the active client mode is missing. Add `spring-boot-starter-webc
 
 The application defines more than one builder, for example a Spring Cloud `@LoadBalanced` builder next to Boot's. Mark the one CoApi should use as `@Primary`.
 
+### `No setter found for property: ...`
+
+A `coapi.*` property is set in an application without Kotlin reflection, typically a plain Java one. CoApi 3.1.0 and earlier do not bring it in: add `org.jetbrains.kotlin:kotlin-reflect`. Later releases include it.
+
 ### `JWT token has no exp claim`
 
 `jwtToExpirableToken()` needs a JWT with an `exp` claim. For tokens without one, build an `ExpirableToken(token, expireAt)` with an explicit expiry.
@@ -57,7 +61,15 @@ With `coapi.mode=AUTO`, Spring WebFlux on the classpath selects reactive mode, e
 
 ### Filters or interceptors are applied twice, or leak between clients
 
-CoApi configures the builder bean it gets from the context. Spring Boot's builders are prototype-scoped, so each client gets a fresh one. If you declare your own `WebClient.Builder` or `RestClient.Builder` bean, make it `@Scope("prototype")` as well. Otherwise every client mutates the same builder.
+CoApi 3.1.0 and earlier configure the builder bean itself. If you declare your own `WebClient.Builder` or `RestClient.Builder` as a singleton, the filters of one client, including its authentication, also run for the others. Declare the builder `@Scope("prototype")`. Later releases clone the builder for each client. Spring Boot's own builders are prototype-scoped and not affected.
+
+### `NoClassDefFoundError: com/auth0/jwt/JWT`, or a request that hangs while fetching its token
+
+`jwtToExpirableToken()` needs `com.auth0:java-jwt` (see [Installation](./installation.md#optional-extras)). CoApi 3.1.0 and earlier need it for every `ExpirableToken`, even for tokens that are not JWTs. Add the dependency.
+
+### `@MockitoBean` or `@MockitoSpyBean` does not replace a client
+
+CoApi 3.1.0 and earlier do not tell Spring the type of a client before creating it. The test fails with `NoUniqueBeanDefinitionException` for the client interface, or with `there are no beans of type ...`. Declare the mock as a `@Primary` bean in a `@TestConfiguration` instead. Later releases support both annotations.
 
 ### A `serviceId` client fails with no available instances
 

@@ -88,6 +88,6 @@ class ClientConfiguration {
 }
 ```
 
-- 与[客户端模式](./client-modes.md)匹配的 `WebClient.Builder` 或 `RestClient.Builder` Bean。CoApi 会修改它拿到的 Builder，因此应使用 prototype 作用域。
+- 与[客户端模式](./client-modes.md)匹配的 `WebClient.Builder` 或 `RestClient.Builder` Bean，那里也说明了为何使用 prototype 作用域。
 - `coapi.mode` 从 `Environment` 读取。请显式设置，因为 `AUTO` 可能选中你没有定义 Builder 的模式。
 - 可选的 `ClientProperties` / `ReactiveClientProperties` / `SyncClientProperties` Bean，用于单客户端覆盖。见[配置参考](../getting-started/configuration.md#不使用-spring-boot)。

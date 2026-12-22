@@ -25,13 +25,14 @@ import org.springframework.web.reactive.function.client.WebClient
  *
  * Requires the context to resolve exactly one [WebClient.Builder] bean by type. Applications
  * registering multiple builders (e.g. a Spring Cloud `@LoadBalanced` builder alongside the default
- * one) must mark one of them as primary.
+ * one) must mark one of them as primary. The builder is cloned, so the bean itself is never modified.
  */
 class WebClientFactoryBean(definition: CoApiDefinition) : AbstractHttpClientFactoryBean<WebClient>(definition) {
 
     override fun getObject(): WebClient {
         val effectiveDefinition = effectiveDefinition()
-        val builder = appContext.getBean(WebClient.Builder::class.java)
+        // The bean may be a singleton: configuring it directly would leak filters and tokens between clients.
+        val builder = appContext.getBean(WebClient.Builder::class.java).clone()
         builder.baseUrl(effectiveDefinition.baseUrl)
         val filters = optionalBean(ReactiveClientProperties::class.java, ReactiveClientProperties.Empty)
             .getFilter(effectiveDefinition.name)
