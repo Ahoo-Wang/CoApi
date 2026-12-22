@@ -16,6 +16,7 @@ Thanks for helping improve CoApi! This guide describes how changes flow from an 
 - **The PR title becomes the commit on `main`** (PRs are squash-merged), so it must follow
   [Conventional Commits](https://www.conventionalcommits.org/): `feat(starter): ...`, `fix: ...`, `docs: ...`.
   Mark breaking changes with `!`, e.g. `feat!: ...`. CI checks the title and labels the PR from its type and changed paths.
+  PRs from forks are labeled by a maintainer.
 - Keep a PR focused on one change; split refactoring from behavior changes.
 - Every PR gets an automated AI code review; address or answer its comments before merging.
 
