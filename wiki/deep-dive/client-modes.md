@@ -42,7 +42,7 @@ In both modes CoApi asks the context for **one** builder bean, configures it for
 
 - Spring Boot provides prototype-scoped builders through `spring-boot-starter-webclient` / `spring-boot-starter-restclient`. Boot's own builder customizations (codecs, message converters, observation) therefore apply to CoApi clients too.
 - If several builder beans exist, mark one `@Primary`.
-- If you define the builder yourself, make it `@Scope("prototype")`. Each client mutates the builder it receives.
+- If you define the builder yourself, make it `@Scope("prototype")`. CoApi 3.1.0 and earlier [leak filters between clients](../getting-started/troubleshooting.md#filters-or-interceptors-are-applied-twice-or-leak-between-clients) otherwise; later releases clone the builder.
 
 See [Customization](./customization.md) for what CoApi applies to the builder and in which order.
 

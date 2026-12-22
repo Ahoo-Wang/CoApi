@@ -16,10 +16,13 @@ package me.ahoo.coapi.spring
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
+import me.ahoo.coapi.example.consumer.client.GitHubApiClient
 import me.ahoo.coapi.spring.client.reactive.WebClientFactoryBean
+import me.ahoo.test.asserts.assert
 import me.ahoo.test.asserts.assertThrownBy
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.support.BeanDefinitionRegistry
+import org.springframework.beans.factory.support.DefaultListableBeanFactory
 
 class CoApiRegistrarTest {
 
@@ -93,5 +96,17 @@ class CoApiRegistrarTest {
                 match { it.beanClassName == WebClientFactoryBean::class.java.name }
             )
         }
+    }
+
+    @Test
+    fun `should expose the client type without instantiating the factory bean`() {
+        val beanFactory = DefaultListableBeanFactory()
+
+        CoApiRegistrar(beanFactory, ClientMode.REACTIVE)
+            .register(CoApiDefinition("ApiA", GitHubApiClient::class.java, "http://a", false))
+
+        // allowEagerInit = false: how @ConditionalOnMissingBean and @MockitoBean look beans up
+        beanFactory.getBeanNamesForType(GitHubApiClient::class.java, true, false).assert()
+            .containsExactly("ApiA.CoApi")
     }
 }
