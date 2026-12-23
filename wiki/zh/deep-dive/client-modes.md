@@ -42,7 +42,7 @@ coapi:
 
 - Spring Boot 通过 `spring-boot-starter-webclient` / `spring-boot-starter-restclient` 提供 prototype 作用域的 Builder。Boot 自身对 Builder 的定制（编解码器、消息转换器、可观测性）因此同样作用于 CoApi 客户端。
 - 存在多个 Builder Bean 时，把其中一个标记为 `@Primary`。
-- 自己定义 Builder 时，请使用 `@Scope("prototype")`。每个客户端都会修改它拿到的 Builder。
+- 自己定义 Builder 时，请使用 `@Scope("prototype")`。否则 CoApi 3.1.0 及更早版本会[在客户端之间串用过滤器](../getting-started/troubleshooting.md#过滤器或拦截器被应用两次-或在客户端之间串用)；之后的版本会克隆 Builder。
 
 CoApi 对 Builder 做了什么、按什么顺序，见[自定义](./customization.md)。
 

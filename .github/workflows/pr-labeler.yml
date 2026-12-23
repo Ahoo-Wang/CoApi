@@ -13,19 +13,20 @@
 
 name: PR Labeler
 on:
-  # pull_request_target so labels can also be set on PRs from forks.
-  # Safe: no job checks out or runs code from the PR.
-  pull_request_target:
+  # Not pull_request_target: GitHub blocks it on public repositories by default, and then the required
+  # `Conventional PR Title` check never reports and no PR can be merged.
+  pull_request:
     types: [ opened, edited, synchronize, reopened ]
 
 permissions:
   contents: read
-  pull-requests: write
 
 jobs:
   title:
     name: Conventional PR Title
     runs-on: ubuntu-latest
+    permissions:
+      pull-requests: read
     steps:
       # The PR title becomes the squash commit on main, so it must follow Conventional Commits.
       - uses: amannn/action-semantic-pull-request@v6
@@ -48,7 +49,12 @@ jobs:
 
   label:
     name: Label PR
+    # The token is read-only on PRs from forks, so those are labeled by hand.
+    if: github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write
     steps:
       - name: Label by changed paths
         uses: actions/labeler@v7
