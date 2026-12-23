@@ -20,7 +20,8 @@ import org.springframework.web.client.RestClient
 
 /**
  * Builds the [RestClient] of a [CoApiDefinition], in this order:
- * base URL → configured interceptors ([SyncClientProperties]) → load balancer (if load balanced)
+ * clone of builder → base URL → strip inherited load balancer (if not load balanced and Spring Cloud LoadBalancer
+ * is on the classpath) → configured interceptors ([SyncClientProperties]) → load balancer (if load balanced)
  * → [RestClientBuilderCustomizer] beans (ordered).
  *
  * Requires the context to resolve exactly one [RestClient.Builder] bean by type. Applications
@@ -34,6 +35,11 @@ class RestClientFactoryBean(definition: CoApiDefinition) : AbstractHttpClientFac
         // The bean may be a singleton: configuring it directly would leak filters and tokens between clients.
         val builder = appContext.getBean(RestClient.Builder::class.java).clone()
         builder.baseUrl(effectiveDefinition.baseUrl)
+        if (!effectiveDefinition.loadBalanced &&
+            hasLoadBalancerSupport(LoadBalancedRestClientBuilderCustomizer.INTERCEPTOR_CLASS_NAME)
+        ) {
+            LoadBalancedRestClientBuilderCustomizer(appContext).customize(effectiveDefinition, builder)
+        }
         val interceptors = optionalBean(SyncClientProperties::class.java, SyncClientProperties.Empty)
             .getInterceptor(effectiveDefinition.name)
         builder.requestInterceptors {

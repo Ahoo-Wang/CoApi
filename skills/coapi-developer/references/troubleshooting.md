@@ -7,6 +7,9 @@ balancing issues, or base URL resolution problems.
 
 - [Client Bean Not Found](#client-bean-not-found)
 - [Duplicate Client Name](#duplicate-client-name)
+- [No Setter Found For Property](#no-setter-found-for-property)
+- [NoClassDefFoundError: com/auth0/jwt/JWT](#noclassdeffounderror-comauth0jwtjwt)
+- [Filters Or Interceptors Leak Between Clients](#filters-or-interceptors-leak-between-clients)
 - [Load Balancing Not Working](#load-balancing-not-working)
 - [Wrong Client Mode](#wrong-client-mode)
 - [Base URL Not Resolving](#base-url-not-resolving)
@@ -42,9 +45,43 @@ Fix:
 2. Rename one of the interfaces when both simple names collide and no custom name is set.
 3. Remove the duplicate if it is a dead interface.
 
+## No Setter Found For Property
+
+Typical symptom: startup fails with `No setter found for property: ...` when binding `coapi.*`
+properties in an application without Kotlin reflection (typically a plain Java application).
+
+Cause: CoApi 3.1.0 and earlier do not bring in `kotlin-reflect`.
+
+Fix: upgrade to a later release (which includes `kotlin-reflect`), or add
+`org.jetbrains.kotlin:kotlin-reflect` on 3.1.0 and earlier.
+
+## `NoClassDefFoundError: com/auth0/jwt/JWT`
+
+Typical symptom: `NoClassDefFoundError: com/auth0/jwt/JWT`, or a reactive request that hangs while
+fetching its token.
+
+Cause: `jwtToExpirableToken()` needs `com.auth0:java-jwt`. CoApi 3.1.0 and earlier also require it
+for every `ExpirableToken`, even when tokens are not JWTs.
+
+Fix: add `com.auth0:java-jwt` when using `jwtToExpirableToken()`, or upgrade past 3.1.0 for
+non-JWT `ExpirableToken` usage.
+
+## Filters Or Interceptors Leak Between Clients
+
+Typical symptom: filters or interceptors (including auth filters) are applied twice, or leak from
+one CoApi client to another.
+
+Cause: CoApi 3.1.0 and earlier configure the `WebClient.Builder` / `RestClient.Builder` bean
+directly instead of cloning it. Custom builders declared as singletons share state across clients.
+Spring Boot's own auto-configured builders are prototype-scoped and are not affected.
+
+Fix: upgrade past 3.1.0 (which clones the builder per client), or declare custom builder beans
+`@Scope("prototype")` on 3.1.0 and earlier.
+
 ## Load Balancing Not Working
 
-Typical symptoms: direct host calls, unresolved service names, or connection refused.
+Typical symptoms: direct host calls, unresolved service names, connection refused, or direct calls
+still routed through the load balancer when `load-balanced=false`.
 
 Check:
 
@@ -53,6 +90,10 @@ Check:
 3. Reactive mode has a load-balancer `WebClient` filter available.
 4. Sync mode has a load-balancer `RestClient` interceptor available.
 5. Per-client filter/interceptor names match actual Spring bean names.
+6. If a client sets `load-balanced=false` (or overrides `base-url` to a plain URL) while the primary
+   builder is `@LoadBalanced`, CoApi 3.2.0+ strips inherited Spring Cloud LB filters/interceptors
+   from the cloned builder. On earlier releases, a `@LoadBalanced` primary builder keeps its LB
+   filter/interceptor on non-load-balanced clients.
 
 ## Wrong Client Mode
 

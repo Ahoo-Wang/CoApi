@@ -90,6 +90,39 @@ class CachedExpirableTokenProviderTest {
         }
     }
 
+    @Test
+    fun `provider returning pre-materialized Mono should refresh after expiration`() {
+        val expiredToken = ExpirableToken("expired-token", System.currentTimeMillis() - 10_000)
+        val freshToken = ExpirableToken("fresh-token", System.currentTimeMillis() + 600_000)
+        val calls = AtomicInteger()
+        val tokenProvider = object : ExpirableTokenProvider {
+            override fun getToken(): Mono<ExpirableToken> {
+                val token = if (calls.incrementAndGet() == 1) expiredToken else freshToken
+                return Mono.just(token)
+            }
+        }
+
+        val cached = CachedExpirableTokenProvider(tokenProvider)
+        calls.get().assert().isEqualTo(0)
+
+        cached.getToken()
+            .test()
+            .consumeNextWith { it.assert().isEqualTo(expiredToken) }
+            .verifyComplete()
+
+        cached.getToken()
+            .test()
+            .consumeNextWith { it.assert().isEqualTo(freshToken) }
+            .verifyComplete()
+
+        cached.getToken()
+            .test()
+            .consumeNextWith { it.assert().isEqualTo(freshToken) }
+            .verifyComplete()
+
+        calls.get().assert().isEqualTo(2)
+    }
+
     object MockBearerTokenProvider : ExpirableTokenProvider {
         @Volatile
         private var isFistCall = true

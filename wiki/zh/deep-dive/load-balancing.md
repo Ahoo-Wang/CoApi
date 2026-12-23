@@ -88,6 +88,8 @@ coapi:
 
 要保留注解中的 URL 但关闭负载均衡，设置 `load-balanced: false`。
 
+当某个客户端关闭负载均衡且 classpath 上存在 Spring Cloud LoadBalancer 时，CoApi 还会从该客户端克隆出的 Builder 中移除继承自 `@LoadBalanced` 主 Builder 的 Spring Cloud 负载均衡过滤器或拦截器，同时保持共享的 Builder Bean 本身不变。
+
 ## 失败情况
 
 - classpath 上没有 Spring Cloud LoadBalancer：启动失败，报 `CoApi [OrderClient] is load balanced, but Spring Cloud LoadBalancer is not on the classpath`。

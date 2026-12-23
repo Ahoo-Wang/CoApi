@@ -26,13 +26,32 @@ java {
     }
 }
 
+// Fallback versions for consumers without a Spring/Boot/Cloud BOM. Using prefer() ensures
+// Gradle metadata always yields to the consumer's BOM (including earlier Boot 4.0.x lines)
+// while CoApi's own build still resolves exact versions from internalPlatform.
+val springFrameworkPreferredVersion = "7.0.12"
+val slf4jPreferredVersion = "2.0.20"
+val springBootPreferredVersion = libs.versions.spring.boot.get()
+val springCloudCommonsPreferredVersion = "5.0.6"
+
 dependencies {
     api(project(":api"))
-    api("org.springframework:spring-context")
-    api("org.springframework:spring-web")
-    implementation("io.github.oshai:kotlin-logging-jvm")
-    "reactiveSupportImplementation"("org.springframework.boot:spring-boot-webclient")
-    "lbSupportImplementation"("org.springframework.cloud:spring-cloud-commons")
+    api("org.springframework:spring-context") {
+        version { prefer(springFrameworkPreferredVersion) }
+    }
+    api("org.springframework:spring-web") {
+        version { prefer(springFrameworkPreferredVersion) }
+    }
+    implementation("org.slf4j:slf4j-api") {
+        version { prefer(slf4jPreferredVersion) }
+    }
+    implementation(libs.kotlin.logging)
+    "reactiveSupportImplementation"("org.springframework.boot:spring-boot-webclient") {
+        version { prefer(springBootPreferredVersion) }
+    }
+    "lbSupportImplementation"("org.springframework.cloud:spring-cloud-commons") {
+        version { prefer(springCloudCommonsPreferredVersion) }
+    }
     "jwtSupportImplementation"(libs.java.jwt)
     testImplementation("io.projectreactor:reactor-test")
     testImplementation("io.projectreactor.kotlin:reactor-kotlin-extensions")

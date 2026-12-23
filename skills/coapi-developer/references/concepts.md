@@ -90,6 +90,10 @@ Requirements:
   interface, so it works with or without Spring Cloud retry.
 - Both factory beans dedupe existing Spring Cloud LB components (`Deferring*`, `Retry*` variants) on
   the builder before adding their own, so builders that already carry load balancing are not double-wired.
+- When `loadBalanced=false` (a direct client, a plain `base-url` override, or `load-balanced=false`)
+  and Spring Cloud LoadBalancer is on the classpath, both factory beans strip any inherited Spring
+  Cloud LB filters/interceptors from the cloned builder so direct calls are not intercepted by a
+  `@LoadBalanced` primary builder.
 
 ## Bean And Factory Shape
 

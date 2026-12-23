@@ -60,7 +60,7 @@ At runtime, when the proxy is first needed:
 1. `CoApiFactoryBean` looks up the `HttpExchangeAdapterFactory`: the unique bean, else the `@Primary` one, else the one named `CoApi.HttpExchangeAdapterFactory`.
 2. The adapter factory fetches the `<name>.HttpClient` bean, which triggers `WebClientFactoryBean` / `RestClientFactoryBean`:
    1. `effectiveDefinition()` = `ClientProperties.resolve(definition)` → `CoApiDefinition.withOverrides()`;
-   2. clone of the builder bean → base URL → configured filters/interceptors (by name, then type) → load balancer if `loadBalanced` → ordered `*BuilderCustomizer` beans → `build()`.
+   2. clone of the builder bean → base URL → strip inherited load balancer (if not `loadBalanced` and Spring Cloud LoadBalancer is on the classpath) → configured filters/interceptors (by name, then type) → load balancer if `loadBalanced` → ordered `*BuilderCustomizer` beans → `build()`.
 3. The adapter wraps the client, and `HttpServiceProxyFactory` creates the interface proxy.
 
 ## Design rules
@@ -69,7 +69,7 @@ These rules are deliberate. Keep them when changing code.
 
 - **Applications can override every bean.** `CoApiRegistrar` never replaces an existing bean definition.
 - **One owner per rule.** URL and load-balancing precedence lives only in `CoApiDefinition` (`normalize`, `withOverrides`). Factory beans and customizers consume the effective definition, and never re-derive it.
-- **Optional dependencies stay optional.** Spring Cloud types are referenced only from the `internal` `LoadBalanced*BuilderCustomizer` classes, which are loaded only for load-balanced clients. Before loading them, `requireLoadBalancerSupport` turns a would-be `NoClassDefFoundError` into an actionable message.
+- **Optional dependencies stay optional.** Spring Cloud types are referenced only from the `internal` `LoadBalanced*BuilderCustomizer` classes, which are loaded only when Spring Cloud LoadBalancer is on the classpath (checked via `ClassUtils.isPresent`). For load-balanced clients, `requireLoadBalancerSupport` turns a would-be `NoClassDefFoundError` into an actionable message.
 - **Fail fast at startup** with messages that name the client and the fix: invalid mode, duplicate name, unresolvable placeholder, missing load balancer, non-static `CoApiDefinition` bean.
 - **Extension by composition.** Factory beans are final. Behavior is added through customizer beans and the optional `ClientProperties` / `ReactiveClientProperties` / `SyncClientProperties` roles, each with an `Empty` fallback.
 

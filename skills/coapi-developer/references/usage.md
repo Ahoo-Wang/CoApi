@@ -191,8 +191,9 @@ coapi:
 
 `coapi.clients.<name>.load-balanced` is a three-state override: `true` forces load-balanced wiring,
 `false` forces a direct connection (disable load balancing for a `serviceId`/`lb://` client in a
-specific environment), and unset follows a configured `base-url` (load balanced only if it is `lb://`),
-else the annotation.
+specific environment, also stripping inherited Spring Cloud LB filters/interceptors from a cloned
+`@LoadBalanced` primary builder), and unset follows a configured `base-url` (load balanced only if
+it is `lb://`), else the annotation.
 
 ```yaml
 coapi:

@@ -1,0 +1,49 @@
+#
+# Copyright [2021-present] [ahoo wang <ahoowang@qq.com> (https://github.com/Ahoo-Wang)].
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#      http://www.apache.org/licenses/LICENSE-2.0
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+#
+
+name: Compatibility Test
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  CI: GITHUB_ACTIONS
+
+jobs:
+  spring-boot-compatibility:
+    name: Spring Boot ${{ matrix.spring-boot }} Compatibility
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        spring-boot: [ '4.0.11', '4.1.4', '4.2.1' ]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v6
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+          server-id: github
+          settings-path: ${{ github.workspace }}
+
+      - name: Publish artifacts to local compatibility repository
+        run: ./gradlew publishAllPublicationsToCompatibilityRepository --stacktrace
+
+      - name: Test published artifacts against Spring Boot ${{ matrix.spring-boot }}
+        run: ./gradlew -p compatibility-test test -PspringBootVersion=${{ matrix.spring-boot }} --stacktrace
