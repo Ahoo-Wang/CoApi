@@ -6,6 +6,7 @@ Thanks for helping improve CoApi! This guide describes how changes flow from an 
 
 - **Bugs**: open a [bug report](https://github.com/Ahoo-Wang/CoApi/issues/new?template=bug_report.yml) with the CoApi, Spring Boot and JDK versions and a minimal reproduction.
 - **Features**: open a [feature request](https://github.com/Ahoo-Wang/CoApi/issues/new?template=feature_request.yml) describing the use case. Agree on the design in the issue before writing a large change.
+- **Skills**: when an installed agent skill is wrong or was not loaded, open a [skill report](https://github.com/Ahoo-Wang/CoApi/issues/new?template=skill.yml).
 - **Security vulnerabilities**: never in public issues, see [SECURITY.md](SECURITY.md).
 
 ## Branching and pull requests
