@@ -20,7 +20,6 @@ import me.ahoo.coapi.spring.CoApiDefinition.Companion.toCoApiDefinition
 import org.springframework.beans.factory.BeanClassLoaderAware
 import org.springframework.beans.factory.annotation.AnnotatedBeanDefinition
 import org.springframework.beans.factory.config.ConfigurableListableBeanFactory
-import org.springframework.beans.factory.getBeanProvider
 import org.springframework.boot.autoconfigure.AutoConfigurationPackages
 import org.springframework.boot.context.properties.bind.Bindable
 import org.springframework.boot.context.properties.bind.Binder
@@ -85,7 +84,7 @@ class AutoCoApiRegistrar : AbstractCoApiRegistrar(), BeanClassLoaderAware, Resou
      */
     private fun getCoApiDefinitionBeans(): List<CoApiDefinition> {
         val beanFactory = appContext as? ConfigurableListableBeanFactory
-            ?: return appContext.getBeanProvider<CoApiDefinition>().map { it.resolvePlaceholders(env) }
+            ?: return appContext.getBeanProvider(CoApiDefinition::class.java).map { it.resolvePlaceholders(env) }
         return beanFactory.getBeanNamesForType(CoApiDefinition::class.java, true, false).map { beanName ->
             beanFactory.requireStaticFactoryMethod(beanName)
             beanFactory.getBean(beanName, CoApiDefinition::class.java).resolvePlaceholders(env)

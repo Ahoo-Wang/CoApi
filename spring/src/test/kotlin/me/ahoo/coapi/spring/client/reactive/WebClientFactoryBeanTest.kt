@@ -18,10 +18,14 @@ import io.mockk.mockk
 import me.ahoo.coapi.spring.CoApiDefinition
 import me.ahoo.coapi.spring.client.ComponentDefinition
 import me.ahoo.test.asserts.assert
+import me.ahoo.test.asserts.assertThrownBy
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.BeanFactory
+import org.springframework.boot.test.context.FilteredClassLoader
 import org.springframework.cloud.client.loadbalancer.reactive.DeferringLoadBalancerExchangeFilterFunction
 import org.springframework.cloud.client.loadbalancer.reactive.LoadBalancedExchangeFilterFunction
+import org.springframework.cloud.client.loadbalancer.reactive.ReactorLoadBalancerExchangeFilterFunction
+import org.springframework.cloud.client.loadbalancer.reactive.RetryableLoadBalancerExchangeFilterFunction
 import org.springframework.context.support.GenericApplicationContext
 import org.springframework.web.reactive.function.client.ExchangeFilterFunction
 import org.springframework.web.reactive.function.client.WebClient
@@ -91,5 +95,90 @@ class WebClientFactoryBeanTest {
         filtersByClient["authClient"].assert().containsExactly(authFilter)
         filtersByClient["otherClient"].assert().isEmpty()
         sharedBuilder.filters().assert().isEmpty()
+    }
+
+    @Test
+    fun `should strip load balancer filters when loadBalanced is false on a load-balanced builder`() {
+        val deferringFilter = mockk<DeferringLoadBalancerExchangeFilterFunction<ExchangeFilterFunction>>()
+        val reactorFilter = mockk<ReactorLoadBalancerExchangeFilterFunction>()
+        val retryableFilter = mockk<RetryableLoadBalancerExchangeFilterFunction>()
+        val keepFilter = ExchangeFilterFunction { request, next -> next.exchange(request) }
+        val sharedBuilder = WebClient.builder()
+            .filter(deferringFilter)
+            .filter(keepFilter)
+            .filter(reactorFilter)
+            .filter(retryableFilter)
+        var recordedFilters: List<ExchangeFilterFunction> = emptyList()
+        val recorder = WebClientBuilderCustomizer { _, builder ->
+            recordedFilters = builder.filters()
+        }
+        GenericApplicationContext().use { context ->
+            context.beanFactory.registerSingleton("sharedBuilder", sharedBuilder)
+            context.beanFactory.registerSingleton("recorder", recorder)
+            context.refresh()
+
+            val factoryBean = WebClientFactoryBean(definition.copy(loadBalanced = false))
+            factoryBean.setApplicationContext(context)
+            factoryBean.getObject()
+        }
+
+        recordedFilters.assert().containsExactly(keepFilter)
+        sharedBuilder.filters().assert().containsExactly(deferringFilter, keepFilter, reactorFilter, retryableFilter)
+    }
+
+    @Test
+    fun `should preserve explicitly configured filter while stripping inherited load balancer filter`() {
+        val inheritedLbFilter = mockk<DeferringLoadBalancerExchangeFilterFunction<ExchangeFilterFunction>>()
+        val configuredLbFilter = LoadBalancedExchangeFilterFunction { request, next -> next.exchange(request) }
+        val sharedBuilder = WebClient.builder().filter(inheritedLbFilter)
+        var recordedFilters: List<ExchangeFilterFunction> = emptyList()
+        val clientProperties = ReactiveClientProperties {
+            ComponentDefinition(names = listOf("configuredLbFilter"))
+        }
+        val recorder = WebClientBuilderCustomizer { _, builder ->
+            recordedFilters = builder.filters()
+        }
+        GenericApplicationContext().use { context ->
+            context.beanFactory.registerSingleton("sharedBuilder", sharedBuilder)
+            context.beanFactory.registerSingleton("configuredLbFilter", configuredLbFilter)
+            context.beanFactory.registerSingleton("clientProperties", clientProperties)
+            context.beanFactory.registerSingleton("recorder", recorder)
+            context.refresh()
+
+            val factoryBean = WebClientFactoryBean(definition.copy(loadBalanced = false))
+            factoryBean.setApplicationContext(context)
+            factoryBean.getObject()
+        }
+
+        recordedFilters.assert().containsExactly(configuredLbFilter)
+        sharedBuilder.filters().assert().containsExactly(inheritedLbFilter)
+    }
+
+    @Test
+    fun `should build non-load-balanced client without Spring Cloud LoadBalancer on the classpath`() {
+        GenericApplicationContext().use { context ->
+            context.classLoader = FilteredClassLoader(LoadBalancedExchangeFilterFunction::class.java)
+            context.beanFactory.registerSingleton("webClientBuilder", WebClient.builder())
+            context.refresh()
+
+            val factoryBean = WebClientFactoryBean(definition.copy(loadBalanced = false))
+            factoryBean.setApplicationContext(context)
+            factoryBean.getObject().assert().isNotNull()
+        }
+    }
+
+    @Test
+    fun `should fail fast when loadBalanced is true without Spring Cloud LoadBalancer on the classpath`() {
+        GenericApplicationContext().use { context ->
+            context.classLoader = FilteredClassLoader(LoadBalancedExchangeFilterFunction::class.java)
+            context.beanFactory.registerSingleton("webClientBuilder", WebClient.builder())
+            context.refresh()
+
+            val factoryBean = WebClientFactoryBean(definition.copy(loadBalanced = true))
+            factoryBean.setApplicationContext(context)
+            assertThrownBy<IllegalStateException> {
+                factoryBean.getObject()
+            }.hasMessageContaining("Spring Cloud LoadBalancer is not on the classpath")
+        }
     }
 }

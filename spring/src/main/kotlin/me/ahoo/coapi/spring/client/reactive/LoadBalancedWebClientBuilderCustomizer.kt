@@ -17,13 +17,16 @@ import me.ahoo.coapi.spring.CoApiDefinition
 import org.springframework.beans.factory.BeanFactory
 import org.springframework.cloud.client.loadbalancer.reactive.DeferringLoadBalancerExchangeFilterFunction
 import org.springframework.cloud.client.loadbalancer.reactive.LoadBalancedExchangeFilterFunction
+import org.springframework.web.reactive.function.client.ExchangeFilterFunction
 import org.springframework.web.reactive.function.client.WebClient
 
 /**
- * Adds Spring Cloud's [LoadBalancedExchangeFilterFunction], unless the builder already carries a
- * load-balancing filter (e.g. Spring Cloud's own deferring one).
+ * Aligns Spring Cloud's load-balancing filters on a [WebClient.Builder] with [CoApiDefinition.loadBalanced]:
+ * adds [LoadBalancedExchangeFilterFunction] when load balanced (unless the builder already carries one),
+ * or strips any pre-existing load-balancing filters (e.g. inherited from a `@LoadBalanced` primary builder)
+ * when not load balanced.
  *
- * Only loaded when a client is load balanced, so Spring Cloud stays an optional dependency.
+ * Only loaded when Spring Cloud LoadBalancer is on the classpath, so Spring Cloud stays an optional dependency.
  */
 internal class LoadBalancedWebClientBuilderCustomizer(
     private val beanFactory: BeanFactory
@@ -31,15 +34,21 @@ internal class LoadBalancedWebClientBuilderCustomizer(
     companion object {
         const val FILTER_CLASS_NAME =
             "org.springframework.cloud.client.loadbalancer.reactive.LoadBalancedExchangeFilterFunction"
+
+        private fun isLoadBalancerFilter(filter: ExchangeFilterFunction): Boolean {
+            return filter is LoadBalancedExchangeFilterFunction ||
+                filter is DeferringLoadBalancerExchangeFilterFunction<*>
+        }
     }
 
     override fun customize(coApiDefinition: CoApiDefinition, builder: WebClient.Builder) {
         builder.filters { filters ->
-            val hasLoadBalancedFilter = filters.any { filter ->
-                filter is LoadBalancedExchangeFilterFunction || filter is DeferringLoadBalancerExchangeFilterFunction<*>
-            }
-            if (!hasLoadBalancedFilter) {
-                filters.add(beanFactory.getBean(LoadBalancedExchangeFilterFunction::class.java))
+            if (coApiDefinition.loadBalanced) {
+                if (filters.none(::isLoadBalancerFilter)) {
+                    filters.add(beanFactory.getBean(LoadBalancedExchangeFilterFunction::class.java))
+                }
+            } else {
+                filters.removeIf(::isLoadBalancerFilter)
             }
         }
     }

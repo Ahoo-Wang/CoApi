@@ -17,28 +17,36 @@ import me.ahoo.coapi.spring.CoApiDefinition
 import org.springframework.beans.factory.BeanFactory
 import org.springframework.cloud.client.loadbalancer.BlockingLoadBalancerInterceptor
 import org.springframework.cloud.client.loadbalancer.DeferringLoadBalancerInterceptor
+import org.springframework.http.client.ClientHttpRequestInterceptor
 import org.springframework.web.client.RestClient
 
 /**
- * Adds Spring Cloud's [BlockingLoadBalancerInterceptor] (including its retry variant), unless the builder
- * already carries a load-balancing interceptor (e.g. Spring Cloud's own deferring one).
+ * Aligns Spring Cloud's load-balancing interceptors on a [RestClient.Builder] with [CoApiDefinition.loadBalanced]:
+ * adds [BlockingLoadBalancerInterceptor] (including its retry variant) when load balanced (unless the builder
+ * already carries one), or strips any pre-existing load-balancing interceptors (e.g. inherited from a
+ * `@LoadBalanced` primary builder) when not load balanced.
  *
- * Only loaded when a client is load balanced, so Spring Cloud stays an optional dependency.
+ * Only loaded when Spring Cloud LoadBalancer is on the classpath, so Spring Cloud stays an optional dependency.
  */
 internal class LoadBalancedRestClientBuilderCustomizer(
     private val beanFactory: BeanFactory
 ) : RestClientBuilderCustomizer {
     companion object {
         const val INTERCEPTOR_CLASS_NAME = "org.springframework.cloud.client.loadbalancer.BlockingLoadBalancerInterceptor"
+
+        private fun isLoadBalancerInterceptor(interceptor: ClientHttpRequestInterceptor): Boolean {
+            return interceptor is BlockingLoadBalancerInterceptor || interceptor is DeferringLoadBalancerInterceptor
+        }
     }
 
     override fun customize(coApiDefinition: CoApiDefinition, builder: RestClient.Builder) {
         builder.requestInterceptors { interceptors ->
-            val hasLoadBalancedInterceptor = interceptors.any { interceptor ->
-                interceptor is BlockingLoadBalancerInterceptor || interceptor is DeferringLoadBalancerInterceptor
-            }
-            if (!hasLoadBalancedInterceptor) {
-                interceptors.add(beanFactory.getBean(BlockingLoadBalancerInterceptor::class.java))
+            if (coApiDefinition.loadBalanced) {
+                if (interceptors.none(::isLoadBalancerInterceptor)) {
+                    interceptors.add(beanFactory.getBean(BlockingLoadBalancerInterceptor::class.java))
+                }
+            } else {
+                interceptors.removeIf(::isLoadBalancerInterceptor)
             }
         }
     }

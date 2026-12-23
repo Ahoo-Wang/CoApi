@@ -60,7 +60,7 @@ sequenceDiagram
 1. `CoApiFactoryBean` 查找 `HttpExchangeAdapterFactory`：唯一的那个 Bean，否则取 `@Primary` 的，再否则取名为 `CoApi.HttpExchangeAdapterFactory` 的。
 2. 适配器工厂获取 `<name>.HttpClient` Bean，从而触发 `WebClientFactoryBean` / `RestClientFactoryBean`：
    1. `effectiveDefinition()` = `ClientProperties.resolve(definition)` → `CoApiDefinition.withOverrides()`；
-   2. Builder Bean 的克隆 → base URL → 配置的过滤器/拦截器（先名称后类型）→ 若 `loadBalanced` 则加负载均衡器 → 按顺序执行 `*BuilderCustomizer` Bean → `build()`。
+   2. Builder Bean 的克隆 → base URL → 移除继承的负载均衡器（若 `loadBalanced` 为 false 且 classpath 上存在 Spring Cloud LoadBalancer）→ 配置的过滤器/拦截器（先名称后类型）→ 若 `loadBalanced` 则加负载均衡器 → 按顺序执行 `*BuilderCustomizer` Bean → `build()`。
 3. 适配器包装客户端，`HttpServiceProxyFactory` 创建接口代理。
 
 ## 设计规则
@@ -69,7 +69,7 @@ sequenceDiagram
 
 - **应用可以覆盖任何 Bean。** `CoApiRegistrar` 从不替换已存在的 Bean 定义。
 - **每条规则只有一个归属。** URL 和负载均衡的优先级只在 `CoApiDefinition`（`normalize`、`withOverrides`）中实现。FactoryBean 和定制器使用生效定义，从不自行重新推导。
-- **可选依赖保持可选。** Spring Cloud 类型只在 `internal` 的 `LoadBalanced*BuilderCustomizer` 中引用，而这些类只为负载均衡客户端加载。加载之前，`requireLoadBalancerSupport` 会把可能出现的 `NoClassDefFoundError` 转换为可操作的错误消息。
+- **可选依赖保持可选。** Spring Cloud 类型只在 `internal` 的 `LoadBalanced*BuilderCustomizer` 中引用，且仅在通过 `ClassUtils.isPresent` 确认 classpath 上存在 Spring Cloud LoadBalancer 时才会加载。对于负载均衡客户端，`requireLoadBalancerSupport` 会把可能出现的 `NoClassDefFoundError` 转换为可操作的错误消息。
 - **启动时快速失败**，消息中指明客户端和修复方法：非法模式、重复名称、无法解析的占位符、缺少负载均衡器、非静态 `CoApiDefinition` Bean。
 - **通过组合扩展。** FactoryBean 是 final 的。行为通过定制器 Bean，以及可选的 `ClientProperties` / `ReactiveClientProperties` / `SyncClientProperties` 角色接口扩展，每个接口都有 `Empty` 兜底实现。
 

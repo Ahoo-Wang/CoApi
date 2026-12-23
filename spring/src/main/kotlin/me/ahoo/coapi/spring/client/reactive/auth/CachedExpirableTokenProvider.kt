@@ -43,7 +43,7 @@ class CachedExpirableTokenProvider @JvmOverloads constructor(
         }
     }
 
-    private val tokenCache: Mono<ExpirableToken> = tokenProvider.getToken()
+    private val tokenCache: Mono<ExpirableToken> = Mono.defer { tokenProvider.getToken() }
         .cacheInvalidateIf {
             val refresh = it.expiresWithin(refreshBeforeExpiry)
             log.debug {

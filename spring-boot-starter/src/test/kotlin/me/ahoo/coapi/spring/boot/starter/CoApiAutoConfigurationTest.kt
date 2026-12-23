@@ -25,22 +25,34 @@ import me.ahoo.coapi.spring.EnableCoApi
 import me.ahoo.coapi.spring.boot.definitions.InstanceDefinitionConfiguration
 import me.ahoo.coapi.spring.boot.definitions.StaticDefinitionConfiguration
 import me.ahoo.coapi.spring.client.reactive.ReactiveHttpExchangeAdapterFactory
+import me.ahoo.coapi.spring.client.reactive.WebClientBuilderCustomizer
 import me.ahoo.coapi.spring.client.reactive.WebClientFactoryBean
+import me.ahoo.coapi.spring.client.sync.RestClientBuilderCustomizer
 import me.ahoo.coapi.spring.client.sync.SyncHttpExchangeAdapterFactory
 import me.ahoo.test.asserts.assert
 import org.assertj.core.api.AssertionsForInterfaceTypes
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
 import org.springframework.beans.factory.getBean
+import org.springframework.boot.autoconfigure.AutoConfiguration
 import org.springframework.boot.autoconfigure.AutoConfigurationPackage
+import org.springframework.boot.autoconfigure.AutoConfigurations
 import org.springframework.boot.autoconfigure.SpringBootApplication
+import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean
 import org.springframework.boot.restclient.autoconfigure.RestClientAutoConfiguration
 import org.springframework.boot.test.context.runner.ApplicationContextRunner
 import org.springframework.boot.test.system.CapturedOutput
 import org.springframework.boot.test.system.OutputCaptureExtension
 import org.springframework.boot.webclient.autoconfigure.WebClientAutoConfiguration
+import org.springframework.cloud.client.loadbalancer.DeferringLoadBalancerInterceptor
 import org.springframework.cloud.client.loadbalancer.LoadBalancerInterceptor
+import org.springframework.cloud.client.loadbalancer.reactive.DeferringLoadBalancerExchangeFilterFunction
 import org.springframework.cloud.client.loadbalancer.reactive.LoadBalancedExchangeFilterFunction
+import org.springframework.context.annotation.Bean
+import org.springframework.http.client.ClientHttpRequestInterceptor
+import org.springframework.web.client.RestClient
+import org.springframework.web.reactive.function.client.ExchangeFilterFunction
+import org.springframework.web.reactive.function.client.WebClient
 
 @ExtendWith(OutputCaptureExtension::class)
 class CoApiAutoConfigurationTest {
@@ -108,15 +120,100 @@ class CoApiAutoConfigurationTest {
 
     @Test
     fun `loadBalanced property should override annotation and disable load balancing`() {
+        val lbFilter = mockk<DeferringLoadBalancerExchangeFilterFunction<ExchangeFilterFunction>>()
+        val keepFilter = ExchangeFilterFunction { request, next -> next.exchange(request) }
+        var recordedFilters: List<ExchangeFilterFunction> = emptyList()
         ApplicationContextRunner()
             .withPropertyValues("coapi.clients.GitHubApi.load-balanced=false")
-            .withUserConfiguration(WebClientAutoConfiguration::class.java)
+            .withBean(WebClient.Builder::class.java, {
+                WebClient.builder().filter(lbFilter).filter(keepFilter)
+            })
+            .withBean(WebClientBuilderCustomizer::class.java, {
+                WebClientBuilderCustomizer { _, builder ->
+                    builder.filters { recordedFilters = it.toList() }
+                }
+            })
             .withUserConfiguration(CoApiAutoConfiguration::class.java)
             .withUserConfiguration(ServiceApiOnlyConfiguration::class.java)
             .run { context ->
                 AssertionsForInterfaceTypes.assertThat(context)
                     .hasSingleBean(ServiceApiClient::class.java)
                 context.getBean<ServiceApiClient>()
+                recordedFilters.assert().containsExactly(keepFilter)
+            }
+    }
+
+    @Test
+    fun `loadBalanced property should disable load balancing on load-balanced RestClient builder`() {
+        val lbInterceptor = mockk<DeferringLoadBalancerInterceptor>()
+        val keepInterceptor = ClientHttpRequestInterceptor { request, body, execution ->
+            execution.execute(request, body)
+        }
+        var recordedInterceptors: List<ClientHttpRequestInterceptor> = emptyList()
+        ApplicationContextRunner()
+            .withPropertyValues(
+                "${ClientMode.COAPI_CLIENT_MODE_PROPERTY}=SYNC",
+                "coapi.clients.GitHubApi.load-balanced=false"
+            )
+            .withBean(RestClient.Builder::class.java, {
+                RestClient.builder().requestInterceptor(lbInterceptor).requestInterceptor(keepInterceptor)
+            })
+            .withBean(RestClientBuilderCustomizer::class.java, {
+                RestClientBuilderCustomizer { _, builder ->
+                    builder.requestInterceptors { recordedInterceptors = it.toList() }
+                }
+            })
+            .withUserConfiguration(CoApiAutoConfiguration::class.java)
+            .withUserConfiguration(ServiceApiOnlyConfiguration::class.java)
+            .run { context ->
+                AssertionsForInterfaceTypes.assertThat(context)
+                    .hasSingleBean(ServiceApiClient::class.java)
+                context.getBean<ServiceApiClient>()
+                recordedInterceptors.assert().containsExactly(keepInterceptor)
+            }
+    }
+
+    @Test
+    fun `ConditionalOnMissingBean should see auto-registered CoApi clients`() {
+        ApplicationContextRunner()
+            .withPropertyValues(
+                "github.url=https://api.github.com",
+                "${CoApiProperties.COAPI_BASE_PACKAGES}=me.ahoo.coapi.spring.boot.starter"
+            )
+            .withConfiguration(
+                AutoConfigurations.of(
+                    WebClientAutoConfiguration::class.java,
+                    CoApiAutoConfiguration::class.java,
+                    FallbackStarterGitHubApiClientAutoConfiguration::class.java
+                )
+            )
+            .run { context ->
+                AssertionsForInterfaceTypes.assertThat(context)
+                    .hasNotFailed()
+                    .hasSingleBean(me.ahoo.coapi.spring.boot.starter.GitHubApiClient::class.java)
+                    .doesNotHaveBean("fallbackStarterGitHubApiClient")
+            }
+    }
+
+    @Test
+    fun `ConditionalOnMissingBean fallback should register when CoApi auto-configuration is disabled`() {
+        ApplicationContextRunner()
+            .withPropertyValues(
+                "coapi.enabled=false",
+                "${CoApiProperties.COAPI_BASE_PACKAGES}=me.ahoo.coapi.spring.boot.starter"
+            )
+            .withConfiguration(
+                AutoConfigurations.of(
+                    WebClientAutoConfiguration::class.java,
+                    CoApiAutoConfiguration::class.java,
+                    FallbackStarterGitHubApiClientAutoConfiguration::class.java
+                )
+            )
+            .run { context ->
+                AssertionsForInterfaceTypes.assertThat(context)
+                    .hasNotFailed()
+                    .hasSingleBean(me.ahoo.coapi.spring.boot.starter.GitHubApiClient::class.java)
+                    .hasBean("fallbackStarterGitHubApiClient")
             }
     }
 
@@ -306,3 +403,10 @@ class EnableCoApiConfiguration
 
 @EnableCoApi(clients = [ServiceApiClient::class])
 class ServiceApiOnlyConfiguration
+
+@AutoConfiguration(after = [CoApiAutoConfiguration::class])
+class FallbackStarterGitHubApiClientAutoConfiguration {
+    @Bean
+    @ConditionalOnMissingBean(me.ahoo.coapi.spring.boot.starter.GitHubApiClient::class)
+    fun fallbackStarterGitHubApiClient(): me.ahoo.coapi.spring.boot.starter.GitHubApiClient = mockk()
+}

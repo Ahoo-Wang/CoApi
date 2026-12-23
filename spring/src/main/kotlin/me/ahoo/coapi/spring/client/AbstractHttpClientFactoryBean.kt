@@ -58,11 +58,15 @@ abstract class AbstractHttpClientFactoryBean<Client : Any>(
         return appContext.getBeanProvider(type).orderedStream().toList()
     }
 
+    protected fun hasLoadBalancerSupport(loadBalancerClassName: String): Boolean {
+        return ClassUtils.isPresent(loadBalancerClassName, appContext.classLoader)
+    }
+
     /**
      * Fails fast with an actionable message instead of a `NoClassDefFoundError` deep inside client creation.
      */
     protected fun requireLoadBalancerSupport(effectiveDefinition: CoApiDefinition, loadBalancerClassName: String) {
-        check(ClassUtils.isPresent(loadBalancerClassName, appContext.classLoader)) {
+        check(hasLoadBalancerSupport(loadBalancerClassName)) {
             "CoApi [${effectiveDefinition.name}] is load balanced, but Spring Cloud LoadBalancer is not on the classpath. " +
                 "Add `spring-cloud-starter-loadbalancer`, or disable it via " +
                 "`coapi.clients.${effectiveDefinition.name}.load-balanced=false`."

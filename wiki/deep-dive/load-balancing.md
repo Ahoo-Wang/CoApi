@@ -88,6 +88,8 @@ coapi:
 
 To keep the annotation's URL but turn load balancing off, set `load-balanced: false`.
 
+When load balancing is off for a client and Spring Cloud LoadBalancer is on the classpath, CoApi also strips any Spring Cloud load-balancing filter or interceptor inherited from a `@LoadBalanced` primary builder on that client's clone, leaving the shared builder bean unchanged.
+
 ## Failures
 
 - No Spring Cloud LoadBalancer on the classpath: startup fails with `CoApi [OrderClient] is load balanced, but Spring Cloud LoadBalancer is not on the classpath`.

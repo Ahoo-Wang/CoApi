@@ -20,7 +20,8 @@ import org.springframework.web.reactive.function.client.WebClient
 
 /**
  * Builds the [WebClient] of a [CoApiDefinition], in this order:
- * base URL → configured filters ([ReactiveClientProperties]) → load balancer (if load balanced)
+ * clone of builder → base URL → strip inherited load balancer (if not load balanced and Spring Cloud LoadBalancer
+ * is on the classpath) → configured filters ([ReactiveClientProperties]) → load balancer (if load balanced)
  * → [WebClientBuilderCustomizer] beans (ordered).
  *
  * Requires the context to resolve exactly one [WebClient.Builder] bean by type. Applications
@@ -34,6 +35,11 @@ class WebClientFactoryBean(definition: CoApiDefinition) : AbstractHttpClientFact
         // The bean may be a singleton: configuring it directly would leak filters and tokens between clients.
         val builder = appContext.getBean(WebClient.Builder::class.java).clone()
         builder.baseUrl(effectiveDefinition.baseUrl)
+        if (!effectiveDefinition.loadBalanced &&
+            hasLoadBalancerSupport(LoadBalancedWebClientBuilderCustomizer.FILTER_CLASS_NAME)
+        ) {
+            LoadBalancedWebClientBuilderCustomizer(appContext).customize(effectiveDefinition, builder)
+        }
         val filters = optionalBean(ReactiveClientProperties::class.java, ReactiveClientProperties.Empty)
             .getFilter(effectiveDefinition.name)
         builder.filters { it.addAll(resolveComponents(ExchangeFilterFunction::class.java, filters)) }

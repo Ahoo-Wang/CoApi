@@ -18,8 +18,10 @@ import io.mockk.mockk
 import me.ahoo.coapi.spring.CoApiDefinition
 import me.ahoo.coapi.spring.client.ComponentDefinition
 import me.ahoo.test.asserts.assert
+import me.ahoo.test.asserts.assertThrownBy
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.BeanFactory
+import org.springframework.boot.test.context.FilteredClassLoader
 import org.springframework.cloud.client.loadbalancer.BlockingLoadBalancerInterceptor
 import org.springframework.cloud.client.loadbalancer.DeferringLoadBalancerInterceptor
 import org.springframework.cloud.client.loadbalancer.LoadBalancerInterceptor
@@ -104,5 +106,95 @@ class RestClientFactoryBeanTest {
         interceptorsByClient["authClient"].assert().containsExactly(authInterceptor)
         interceptorsByClient["otherClient"].assert().isEmpty()
         sharedBuilder.interceptors().assert().isEmpty()
+    }
+
+    @Test
+    fun `should strip load balancer interceptors when loadBalanced is false on a load-balanced builder`() {
+        val deferringInterceptor = mockk<DeferringLoadBalancerInterceptor>()
+        val lbInterceptor = mockk<LoadBalancerInterceptor>()
+        val blockingLbInterceptor = mockk<BlockingLoadBalancerInterceptor>()
+        val keepInterceptor = ClientHttpRequestInterceptor { request, body, execution ->
+            execution.execute(request, body)
+        }
+        val sharedBuilder = RestClient.builder()
+            .requestInterceptor(deferringInterceptor)
+            .requestInterceptor(keepInterceptor)
+            .requestInterceptor(lbInterceptor)
+            .requestInterceptor(blockingLbInterceptor)
+        var recordedInterceptors: List<ClientHttpRequestInterceptor> = emptyList()
+        val recorder = RestClientBuilderCustomizer { _, builder ->
+            recordedInterceptors = builder.interceptors()
+        }
+        GenericApplicationContext().use { context ->
+            context.beanFactory.registerSingleton("sharedBuilder", sharedBuilder)
+            context.beanFactory.registerSingleton("recorder", recorder)
+            context.refresh()
+
+            val factoryBean = RestClientFactoryBean(definition.copy(loadBalanced = false))
+            factoryBean.setApplicationContext(context)
+            factoryBean.getObject()
+        }
+
+        recordedInterceptors.assert().containsExactly(keepInterceptor)
+        sharedBuilder.interceptors().assert()
+            .containsExactly(deferringInterceptor, keepInterceptor, lbInterceptor, blockingLbInterceptor)
+    }
+
+    @Test
+    fun `should preserve explicitly configured interceptor while stripping inherited load balancer interceptor`() {
+        val inheritedLbInterceptor = mockk<DeferringLoadBalancerInterceptor>()
+        val configuredLbInterceptor = BlockingLoadBalancerInterceptor { request, body, execution ->
+            execution.execute(request, body)
+        }
+        val sharedBuilder = RestClient.builder().requestInterceptor(inheritedLbInterceptor)
+        var recordedInterceptors: List<ClientHttpRequestInterceptor> = emptyList()
+        val clientProperties = SyncClientProperties {
+            ComponentDefinition(names = listOf("configuredLbInterceptor"))
+        }
+        val recorder = RestClientBuilderCustomizer { _, builder ->
+            recordedInterceptors = builder.interceptors()
+        }
+        GenericApplicationContext().use { context ->
+            context.beanFactory.registerSingleton("sharedBuilder", sharedBuilder)
+            context.beanFactory.registerSingleton("configuredLbInterceptor", configuredLbInterceptor)
+            context.beanFactory.registerSingleton("clientProperties", clientProperties)
+            context.beanFactory.registerSingleton("recorder", recorder)
+            context.refresh()
+
+            val factoryBean = RestClientFactoryBean(definition.copy(loadBalanced = false))
+            factoryBean.setApplicationContext(context)
+            factoryBean.getObject()
+        }
+
+        recordedInterceptors.assert().containsExactly(configuredLbInterceptor)
+        sharedBuilder.interceptors().assert().containsExactly(inheritedLbInterceptor)
+    }
+
+    @Test
+    fun `should build non-load-balanced client without Spring Cloud LoadBalancer on the classpath`() {
+        GenericApplicationContext().use { context ->
+            context.classLoader = FilteredClassLoader(BlockingLoadBalancerInterceptor::class.java)
+            context.beanFactory.registerSingleton("restClientBuilder", RestClient.builder())
+            context.refresh()
+
+            val factoryBean = RestClientFactoryBean(definition.copy(loadBalanced = false))
+            factoryBean.setApplicationContext(context)
+            factoryBean.getObject().assert().isNotNull()
+        }
+    }
+
+    @Test
+    fun `should fail fast when loadBalanced is true without Spring Cloud LoadBalancer on the classpath`() {
+        GenericApplicationContext().use { context ->
+            context.classLoader = FilteredClassLoader(BlockingLoadBalancerInterceptor::class.java)
+            context.beanFactory.registerSingleton("restClientBuilder", RestClient.builder())
+            context.refresh()
+
+            val factoryBean = RestClientFactoryBean(definition.copy(loadBalanced = true))
+            factoryBean.setApplicationContext(context)
+            assertThrownBy<IllegalStateException> {
+                factoryBean.getObject()
+            }.hasMessageContaining("Spring Cloud LoadBalancer is not on the classpath")
+        }
     }
 }
