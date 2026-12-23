@@ -25,6 +25,20 @@
       ]
     },
     {
+      "description": "Spring Boot 4.2 waits: compiled against Spring Framework 7.1, CoApi fails on Boot 4.0 and 4.1 with NoSuchMethodError, because Spring's inline getBean uses a new method (see #384)",
+      "matchPackageNames": [
+        "/^org\\.springframework\\.boot/"
+      ],
+      "allowedVersions": "/^4\\.[01]\\./"
+    },
+    {
+      "description": "Spring Cloud 2026 supports only Spring Boot 4.2, so it waits with it (see #384)",
+      "matchPackageNames": [
+        "/^org\\.springframework\\.cloud/"
+      ],
+      "allowedVersions": "/^2025\\./"
+    },
+    {
       "description": "Group Kotlin-related updates into a single PR",
       "groupName": "kotlin",
       "matchPackageNames": [
