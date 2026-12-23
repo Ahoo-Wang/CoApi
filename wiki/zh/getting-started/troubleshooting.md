@@ -37,6 +37,10 @@ CoApi 在启动时检查配置，出错时给出包含客户端名称和解决�
 
 应用定义了多个 Builder，例如 Boot 的 Builder 之外还有一个 Spring Cloud `@LoadBalanced` Builder。把 CoApi 应使用的那个标记为 `@Primary`。
 
+### `No setter found for property: ...`
+
+应用没有 Kotlin 反射库（通常是纯 Java 应用），却设置了 `coapi.*` 属性。CoApi 3.1.0 及更早版本没有自带该依赖，请添加 `org.jetbrains.kotlin:kotlin-reflect`。之后的版本已包含它。
+
 ### `JWT token has no exp claim`
 
 `jwtToExpirableToken()` 需要带 `exp` 声明的 JWT。对于没有该声明的令牌，用显式过期时间构造 `ExpirableToken(token, expireAt)`。
@@ -57,7 +61,15 @@ CoApi 在启动时检查配置，出错时给出包含客户端名称和解决�
 
 ### 过滤器或拦截器被应用两次，或在客户端之间串用
 
-CoApi 会修改它从容器中拿到的 Builder Bean。Spring Boot 的 Builder 是 prototype 作用域，因此每个客户端拿到的都是新实例。如果你自己声明了 `WebClient.Builder` 或 `RestClient.Builder` Bean，也请标注 `@Scope("prototype")`，否则所有客户端会修改同一个 Builder。
+CoApi 3.1.0 及更早版本会直接修改 Builder Bean。如果你自己把 `WebClient.Builder` 或 `RestClient.Builder` 声明为单例，一个客户端的过滤器（包括认证）也会对其他客户端生效。请把 Builder 声明为 `@Scope("prototype")`。之后的版本会为每个客户端克隆 Builder。Spring Boot 自带的 Builder 是 prototype 作用域，不受影响。
+
+### `NoClassDefFoundError: com/auth0/jwt/JWT`，或请求在获取令牌时挂起
+
+`jwtToExpirableToken()` 需要 `com.auth0:java-jwt`（见[安装](./installation.md#可选依赖)）。CoApi 3.1.0 及更早版本的所有 `ExpirableToken` 都需要它，即使令牌不是 JWT。请添加该依赖。
+
+### `@MockitoBean` 或 `@MockitoSpyBean` 没有替换客户端
+
+CoApi 3.1.0 及更早版本在创建客户端之前不会告诉 Spring 它的类型。测试会因客户端接口的 `NoUniqueBeanDefinitionException` 或 `there are no beans of type ...` 而失败。请改为在 `@TestConfiguration` 中把 mock 声明为 `@Primary` Bean。之后的版本支持这两个注解。
 
 ### `serviceId` 客户端因没有可用实例而失败
 

@@ -10,6 +10,9 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+
+import io.gitlab.arturbosch.detekt.extensions.DetektExtension
+
 java {
     registerFeature("reactiveSupport") {
         usingSourceSet(sourceSets[SourceSet.MAIN_SOURCE_SET_NAME])
@@ -31,6 +34,8 @@ dependencies {
     "reactiveSupportImplementation"("org.springframework.boot:spring-boot-webclient")
     "syncSupportImplementation"("org.springframework.boot:spring-boot-restclient")
     api("org.springframework.boot:spring-boot-starter")
+    // Boot binds the constructor-based CoApiProperties through Kotlin reflection. Plain Java applications don't have it.
+    runtimeOnly("org.jetbrains.kotlin:kotlin-reflect")
     kapt("org.springframework.boot:spring-boot-configuration-processor")
     kapt("org.springframework.boot:spring-boot-autoconfigure-processor")
     testImplementation("org.springframework.boot:spring-boot-starter-test")
@@ -38,4 +43,28 @@ dependencies {
     testImplementation("org.springframework.cloud:spring-cloud-commons")
     testImplementation(project(":example-provider-api"))
     testImplementation(project(":example-consumer-client"))
+}
+
+configure<DetektExtension> {
+    source.from("src/consumerTest/kotlin")
+}
+
+testing {
+    suites {
+        // What an application really gets: the starter's published runtime dependencies plus a client starter.
+        // Keep the optional dependencies out, see MinimalClasspathTest.
+        register<JvmTestSuite>("consumerTest") {
+            useJUnitJupiter(libs.versions.junit)
+            dependencies {
+                implementation(project())
+                implementation("org.springframework.boot:spring-boot-starter-restclient")
+                implementation("org.springframework.boot:spring-boot-test")
+                implementation("me.ahoo.test:fluent-assert-core")
+            }
+        }
+    }
+}
+
+tasks.check {
+    dependsOn("consumerTest")
 }
