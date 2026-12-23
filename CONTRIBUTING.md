@@ -6,6 +6,7 @@ Thanks for helping improve CoApi! This guide describes how changes flow from an 
 
 - **Bugs**: open a [bug report](https://github.com/Ahoo-Wang/CoApi/issues/new?template=bug_report.yml) with the CoApi, Spring Boot and JDK versions and a minimal reproduction.
 - **Features**: open a [feature request](https://github.com/Ahoo-Wang/CoApi/issues/new?template=feature_request.yml) describing the use case. Agree on the design in the issue before writing a large change.
+- **Skills**: when an installed agent skill is wrong or was not loaded, open a [skill report](https://github.com/Ahoo-Wang/CoApi/issues/new?template=skill.yml).
 - **Security vulnerabilities**: never in public issues, see [SECURITY.md](SECURITY.md).
 
 ## Branching and pull requests
@@ -16,6 +17,7 @@ Thanks for helping improve CoApi! This guide describes how changes flow from an 
 - **The PR title becomes the commit on `main`** (PRs are squash-merged), so it must follow
   [Conventional Commits](https://www.conventionalcommits.org/): `feat(starter): ...`, `fix: ...`, `docs: ...`.
   Mark breaking changes with `!`, e.g. `feat!: ...`. CI checks the title and labels the PR from its type and changed paths.
+  PRs from forks are labeled by a maintainer.
 - Keep a PR focused on one change; split refactoring from behavior changes.
 - Every PR gets an automated AI code review; address or answer its comments before merging.
 

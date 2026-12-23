@@ -11,6 +11,7 @@ Spring Boot auto-configuration.
 - [ApplicationContextRunner Test](#applicationcontextrunner-test)
 - [Spring Boot Integration Test](#spring-boot-integration-test)
 - [MockK Client Test](#mockk-client-test)
+- [Replacing a Client in a Spring Test](#replacing-a-client-in-a-spring-test)
 - [Known Testing Pitfalls](#known-testing-pitfalls)
 - [Coverage Checklist](#coverage-checklist)
 
@@ -139,6 +140,21 @@ fun `should mock CoApi client`() {
         .isEqualTo(Issue("url"))
 }
 ```
+
+## Replacing a Client in a Spring Test
+
+`@MockitoBean` and `@MockitoSpyBean` work on the client interface:
+
+```kotlin
+@SpringBootTest
+class OrderServiceTest {
+    @MockitoBean
+    private lateinit var orderClient: OrderClient
+}
+```
+
+With CoApi 3.1.0 and earlier they fail (`NoUniqueBeanDefinitionException`, or `there are no beans of
+type ...`). There, declare the mock as a `@Primary` bean in a `@TestConfiguration` instead.
 
 ## Known Testing Pitfalls
 
