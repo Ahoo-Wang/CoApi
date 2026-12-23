@@ -1,6 +1,6 @@
 [versions]
 # libraries
-spring-boot = "4.2.1"
+spring-boot = "4.1.4"
 spring-cloud = "2025.1.6"
 kotlin-logging = "8.0.7"
 junit = "6.1.3"
