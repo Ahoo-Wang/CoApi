@@ -43,7 +43,7 @@ jobs:
         run: ./gradlew codeCoverageReport codeCoverageVerification --stacktrace
 
       - name: Publish Test Results
-        uses: EnricoMi/publish-unit-test-result-action@v2.24.0
+        uses: EnricoMi/publish-unit-test-result-action@v2.26.0
         if: always()
         with:
           ignore_runs: true
