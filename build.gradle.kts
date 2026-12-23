@@ -56,8 +56,7 @@ allprojects {
         autoCorrect = !isInCI
     }
     dependencies {
-        detektPlugins(dependenciesProject)
-        detektPlugins("io.gitlab.arturbosch.detekt:detekt-formatting")
+        detektPlugins(rootProject.libs.detekt.formatting)
     }
     tasks.withType<Jar> {
         manifest {
@@ -127,15 +126,22 @@ configure(libraryProjects) {
             failOnPassedAfterRetry = true
         }
     }
+    val internalPlatform = configurations.dependencyScope("internalPlatform") {
+        // Internal-only BOM alignment for compiling and testing library modules; never exposed to consumers.
+    }
+    configurations.named("compileClasspath") { extendsFrom(internalPlatform.get()) }
+    configurations.named("runtimeClasspath") { extendsFrom(internalPlatform.get()) }
+    configurations.named("testCompileClasspath") { extendsFrom(internalPlatform.get()) }
+    configurations.named("testRuntimeClasspath") { extendsFrom(internalPlatform.get()) }
     dependencies {
-        api(platform(dependenciesProject))
+        "internalPlatform"(platform(dependenciesProject))
         testImplementation(platform(rootProject.libs.junit.bom))
-        implementation("org.slf4j:slf4j-api")
+        testImplementation(platform(rootProject.libs.fluent.assert.bom))
         testImplementation("ch.qos.logback:logback-classic")
         testImplementation("org.junit.jupiter:junit-jupiter-api")
         testImplementation("org.junit.jupiter:junit-jupiter-params")
         testImplementation("me.ahoo.test:fluent-assert-core")
-        testImplementation("io.mockk:mockk") {
+        testImplementation(rootProject.libs.mockk) {
             exclude(group = "org.slf4j", module = "slf4j-api")
         }
         testImplementation("io.micrometer:micrometer-core")
@@ -153,6 +159,10 @@ configure(publishProjects) {
             maven {
                 name = "projectBuildRepo"
                 url = uri(layout.buildDirectory.dir("repos"))
+            }
+            maven {
+                name = "compatibility"
+                url = uri(rootProject.layout.buildDirectory.dir("compatibility-repo"))
             }
             maven {
                 name = "GitHubPackages"
@@ -177,6 +187,9 @@ configure(publishProjects) {
             create<MavenPublication>(publishName) {
                 artifactId = project.getArchivesName()
                 from(components[publishComponentName])
+                if (!isBom) {
+                    suppressAllPomMetadataWarnings()
+                }
                 pom {
                     name.set(artifactId)
                     description.set(getPropertyOf("description"))
@@ -210,11 +223,20 @@ configure(publishProjects) {
         }
     }
     configure<SigningExtension> {
-        if (isInCI) {
-            val signingKeyId = System.getenv("SIGNING_KEYID")
-            val signingKey = System.getenv("SIGNING_SECRETKEY")
-            val signingPassword = System.getenv("SIGNING_PASSWORD")
+        val signingKeyId = System.getenv("SIGNING_KEYID")
+        val signingKey = System.getenv("SIGNING_SECRETKEY")
+        val signingPassword = System.getenv("SIGNING_PASSWORD")
+        val hasInMemoryKey =
+            !signingKeyId.isNullOrBlank() && !signingKey.isNullOrBlank() && !signingPassword.isNullOrBlank()
+        if (isInCI && hasInMemoryKey) {
             useInMemoryPgpKeys(signingKeyId, signingKey, signingPassword)
+        }
+        setRequired {
+            gradle.taskGraph.allTasks.any { task ->
+                task.name.contains("Sonatype", ignoreCase = true) ||
+                    task.name.contains("GitHubPackages", ignoreCase = true) ||
+                    task.name.contains("LinYiPackages", ignoreCase = true)
+            }
         }
 
         if (isBom) {

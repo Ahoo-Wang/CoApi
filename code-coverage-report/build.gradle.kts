@@ -20,6 +20,7 @@ plugins {
 val libraryProjects = rootProject.ext.get("libraryProjects") as Iterable<Project>
 
 dependencies {
+    jacocoAggregation(platform(project(":dependencies")))
     libraryProjects.forEach {
         jacocoAggregation(it)
     }

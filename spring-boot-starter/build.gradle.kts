@@ -31,9 +31,15 @@ plugins {
 dependencies {
     kapt(platform(project(":dependencies")))
     api(project(":spring"))
-    "reactiveSupportImplementation"("org.springframework.boot:spring-boot-webclient")
-    "syncSupportImplementation"("org.springframework.boot:spring-boot-restclient")
-    api("org.springframework.boot:spring-boot-starter")
+    "reactiveSupportImplementation"("org.springframework.boot:spring-boot-webclient") {
+        version { prefer(libs.versions.spring.boot.get()) }
+    }
+    "syncSupportImplementation"("org.springframework.boot:spring-boot-restclient") {
+        version { prefer(libs.versions.spring.boot.get()) }
+    }
+    api("org.springframework.boot:spring-boot-starter") {
+        version { prefer(libs.versions.spring.boot.get()) }
+    }
     // Boot binds the constructor-based CoApiProperties through Kotlin reflection. Plain Java applications don't have it.
     runtimeOnly("org.jetbrains.kotlin:kotlin-reflect")
     kapt("org.springframework.boot:spring-boot-configuration-processor")
@@ -57,6 +63,8 @@ testing {
             useJUnitJupiter(libs.versions.junit)
             dependencies {
                 implementation(project())
+                implementation(platform(libs.spring.boot.dependencies))
+                implementation(platform(libs.fluent.assert.bom))
                 implementation("org.springframework.boot:spring-boot-starter-restclient")
                 implementation("org.springframework.boot:spring-boot-test")
                 implementation("me.ahoo.test:fluent-assert-core")
