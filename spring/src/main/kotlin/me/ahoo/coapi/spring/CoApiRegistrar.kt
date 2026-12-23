@@ -18,6 +18,8 @@ import me.ahoo.coapi.spring.client.reactive.ReactiveHttpExchangeAdapterFactory
 import me.ahoo.coapi.spring.client.reactive.WebClientFactoryBean
 import me.ahoo.coapi.spring.client.sync.RestClientFactoryBean
 import me.ahoo.coapi.spring.client.sync.SyncHttpExchangeAdapterFactory
+import org.springframework.beans.factory.FactoryBean
+import org.springframework.beans.factory.config.BeanDefinition
 import org.springframework.beans.factory.support.BeanDefinitionBuilder
 import org.springframework.beans.factory.support.BeanDefinitionRegistry
 
@@ -61,7 +63,11 @@ class CoApiRegistrar(private val registry: BeanDefinitionRegistry, private val c
             "WebClient" to WebClientFactoryBean::class.java
         }
         registerIfAbsent(clientKind, coApiDefinition.httpClientBeanName, clientFactoryBeanClass, coApiDefinition)
-        registerIfAbsent("CoApi", coApiDefinition.coApiBeanName, CoApiFactoryBean::class.java, coApiDefinition)
+        registerIfAbsent("CoApi", coApiDefinition.coApiBeanName, CoApiFactoryBean::class.java, coApiDefinition) {
+            // Lets by-type lookups that must not initialize beans find the client,
+            // e.g. @ConditionalOnMissingBean and @MockitoBean.
+            setAttribute(FactoryBean.OBJECT_TYPE_ATTRIBUTE, coApiDefinition.apiType)
+        }
     }
 
     private fun registerHttpExchangeAdapterFactory() {
@@ -81,7 +87,8 @@ class CoApiRegistrar(private val registry: BeanDefinitionRegistry, private val c
         kind: String,
         beanName: String,
         factoryBeanClass: Class<*>,
-        coApiDefinition: CoApiDefinition
+        coApiDefinition: CoApiDefinition,
+        customize: BeanDefinition.() -> Unit = {}
     ) {
         log.info {
             "Register $kind [$beanName]."
@@ -95,6 +102,7 @@ class CoApiRegistrar(private val registry: BeanDefinitionRegistry, private val c
         val beanDefinition = BeanDefinitionBuilder.genericBeanDefinition(factoryBeanClass)
             .addConstructorArgValue(coApiDefinition)
             .beanDefinition
+            .apply(customize)
         registry.registerBeanDefinition(beanName, beanDefinition)
     }
 }

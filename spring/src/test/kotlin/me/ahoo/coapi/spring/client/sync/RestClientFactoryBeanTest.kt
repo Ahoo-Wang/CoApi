@@ -16,12 +16,14 @@ package me.ahoo.coapi.spring.client.sync
 import io.mockk.every
 import io.mockk.mockk
 import me.ahoo.coapi.spring.CoApiDefinition
+import me.ahoo.coapi.spring.client.ComponentDefinition
 import me.ahoo.test.asserts.assert
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.BeanFactory
 import org.springframework.cloud.client.loadbalancer.BlockingLoadBalancerInterceptor
 import org.springframework.cloud.client.loadbalancer.DeferringLoadBalancerInterceptor
 import org.springframework.cloud.client.loadbalancer.LoadBalancerInterceptor
+import org.springframework.context.support.GenericApplicationContext
 import org.springframework.http.client.ClientHttpRequestInterceptor
 import org.springframework.web.client.RestClient
 
@@ -70,5 +72,37 @@ class RestClientFactoryBeanTest {
         LoadBalancedRestClientBuilderCustomizer(beanFactory).customize(definition, builder)
 
         builder.interceptors().assert().containsExactly(loadBalancerInterceptor)
+    }
+
+    @Test
+    fun `should not leak interceptors between clients sharing a singleton builder`() {
+        val authInterceptor = ClientHttpRequestInterceptor { request, body, execution ->
+            execution.execute(request, body)
+        }
+        val sharedBuilder = RestClient.builder()
+        val interceptorsByClient = mutableMapOf<String, List<ClientHttpRequestInterceptor>>()
+        val clientProperties = SyncClientProperties { name ->
+            ComponentDefinition(names = if (name == "authClient") listOf("authInterceptor") else emptyList())
+        }
+        val recorder = RestClientBuilderCustomizer { definition, builder ->
+            interceptorsByClient[definition.name] = builder.interceptors()
+        }
+        GenericApplicationContext().use { context ->
+            context.beanFactory.registerSingleton("sharedBuilder", sharedBuilder)
+            context.beanFactory.registerSingleton("authInterceptor", authInterceptor)
+            context.beanFactory.registerSingleton("clientProperties", clientProperties)
+            context.beanFactory.registerSingleton("recorder", recorder)
+            context.refresh()
+
+            listOf("authClient", "otherClient").forEach { name ->
+                val factoryBean = RestClientFactoryBean(definition.copy(name = name, loadBalanced = false))
+                factoryBean.setApplicationContext(context)
+                factoryBean.getObject()
+            }
+        }
+
+        interceptorsByClient["authClient"].assert().containsExactly(authInterceptor)
+        interceptorsByClient["otherClient"].assert().isEmpty()
+        sharedBuilder.interceptors().assert().isEmpty()
     }
 }

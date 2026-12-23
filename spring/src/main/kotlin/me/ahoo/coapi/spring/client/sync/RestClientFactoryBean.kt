@@ -25,13 +25,14 @@ import org.springframework.web.client.RestClient
  *
  * Requires the context to resolve exactly one [RestClient.Builder] bean by type. Applications
  * registering multiple builders (e.g. a Spring Cloud `@LoadBalanced` builder alongside the default
- * one) must mark one of them as primary.
+ * one) must mark one of them as primary. The builder is cloned, so the bean itself is never modified.
  */
 class RestClientFactoryBean(definition: CoApiDefinition) : AbstractHttpClientFactoryBean<RestClient>(definition) {
 
     override fun getObject(): RestClient {
         val effectiveDefinition = effectiveDefinition()
-        val builder = appContext.getBean(RestClient.Builder::class.java)
+        // The bean may be a singleton: configuring it directly would leak filters and tokens between clients.
+        val builder = appContext.getBean(RestClient.Builder::class.java).clone()
         builder.baseUrl(effectiveDefinition.baseUrl)
         val interceptors = optionalBean(SyncClientProperties::class.java, SyncClientProperties.Empty)
             .getInterceptor(effectiveDefinition.name)

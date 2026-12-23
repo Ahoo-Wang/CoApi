@@ -45,6 +45,7 @@ They protect users, so do not break them. `architecture.md` explains why.
 - **Flaky tests fail.** In CI, test-retry reruns failed tests, but `failOnPassedAfterRetry = true` still fails the build.
 - **Examples are test fixtures.** `spring` and `spring-boot-starter` tests depend on `:example-provider-api` and `:example-consumer-client`, so editing those modules can break library tests. CI and the docs also reference every module under `example/`.
 - **Coverage is aggregated** across library modules in `code-coverage-report`, and `check` enforces it. New code without tests can fail `build` even when every test passes.
+- **The normal test classpath hides missing dependencies.** It contains most optional ones, plus Kotlin reflection. `./gradlew :spring-boot-starter:consumerTest` runs with only what the starter ships; keep its classpath minimal.
 - **`mavenLocal()` is resolved first.** A stale `~/.m2` artifact can shadow the real dependency.
 - Configuration metadata for `CoApiProperties` comes from kapt (`spring-boot-configuration-processor`), so don't hand-write it. Auto-configuration is registered in `META-INF/spring/org.springframework.boot.autoconfigure.AutoConfiguration.imports`.
 

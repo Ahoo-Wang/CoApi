@@ -60,7 +60,7 @@ At runtime, when the proxy is first needed:
 1. `CoApiFactoryBean` looks up the `HttpExchangeAdapterFactory`: the unique bean, else the `@Primary` one, else the one named `CoApi.HttpExchangeAdapterFactory`.
 2. The adapter factory fetches the `<name>.HttpClient` bean, which triggers `WebClientFactoryBean` / `RestClientFactoryBean`:
    1. `effectiveDefinition()` = `ClientProperties.resolve(definition)` → `CoApiDefinition.withOverrides()`;
-   2. builder bean → base URL → configured filters/interceptors (by name, then type) → load balancer if `loadBalanced` → ordered `*BuilderCustomizer` beans → `build()`.
+   2. clone of the builder bean → base URL → configured filters/interceptors (by name, then type) → load balancer if `loadBalanced` → ordered `*BuilderCustomizer` beans → `build()`.
 3. The adapter wraps the client, and `HttpServiceProxyFactory` creates the interface proxy.
 
 ## Design rules
@@ -83,5 +83,6 @@ These rules are deliberate. Keep them when changing code.
 | Bean registration | `spring/.../CoApiRegistrar.kt` | `CoApiRegistrarTest`, `CoApiContextTest` |
 | Scanning / Boot properties | `spring-boot-starter/.../AutoCoApiRegistrar.kt`, `CoApiProperties.kt` | `CoApiAutoConfigurationTest`, `CoApiPropertiesTest` |
 | Auth filters | `spring/.../client/reactive/auth/` | `auth/*Test` |
+| Shipped or optional dependencies | `spring/build.gradle.kts`, `spring-boot-starter/build.gradle.kts` | `MinimalClasspathTest` (task `:spring-boot-starter:consumerTest`) |
 
 Process, CI gates and release steps are in [CONTRIBUTING.md](https://github.com/Ahoo-Wang/CoApi/blob/main/CONTRIBUTING.md).
