@@ -33,7 +33,7 @@ jobs:
       - name: Install pnpm
         uses: pnpm/action-setup@v6
         with:
-          version: 11.28.12
+          version: 12.31.0
 
       - name: Setup Pages
         uses: actions/configure-pages@v6
